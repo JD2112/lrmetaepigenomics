@@ -11,23 +11,31 @@
                 "type": "string",
                 "pattern": "^\\S+$",
                 "errorMessage": "Sample name must be provided and cannot contain spaces",
-                "meta": ["id"]
+                "meta": ["id"],
+                "unique": true
             },
-            "fastq_1": {
+            "bam": {
                 "type": "string",
                 "format": "file-path",
                 "exists": true,
-                "pattern": "^([\\S\\s]*\\/)?[^\\s\\/]+\\.f(ast)?q\\.gz$",
-                "errorMessage": "FastQ file for reads 1 must be provided, cannot contain spaces and must have extension '.fq.gz' or '.fastq.gz'"
+                "pattern": "^([\\S\\s]*\\/)?[^\\s\\/]+\\.bam$",
+                "errorMessage": "Modified BAM file must be provided, cannot contain spaces, and must have extension '.bam'"
             },
-            "fastq_2": {
+            "bai": {
                 "type": "string",
                 "format": "file-path",
                 "exists": true,
-                "pattern": "^([\\S\\s]*\\/)?[^\\s\\/]+\\.f(ast)?q\\.gz$",
-                "errorMessage": "FastQ file for reads 2 cannot contain spaces and must have extension '.fq.gz' or '.fastq.gz'"
+                "pattern": "^([\\S\\s]*\\/)?[^\\s\\/]+\\.bam\\.bai$",
+                "errorMessage": "BAM index file cannot contain spaces and must have extension '.bam.bai'"
+            },
+            "assembly": {
+                "type": "string",
+                "format": "file-path",
+                "exists": true,
+                "pattern": "^([\\S\\s]*\\/)?[^\\s\\/]+\\.(fa|fna|fasta)(\\.gz)?$",
+                "errorMessage": "Assembly FASTA file must be provided, cannot contain spaces, and must have extension '.fa', '.fna', or '.fasta' (optionally '.gz')"
             }
         },
-        "required": ["sample", "fastq_1"]
+        "required": ["sample", "bam", "assembly"]
     }
 }

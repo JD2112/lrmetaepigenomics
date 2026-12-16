@@ -21,42 +21,40 @@
 
 ## Introduction
 
-**nf-core/lrmetaepigenomics** is a bioinformatics pipeline that ...
+**nf-core/lrmetaepigenomics** is a bioinformatics pipeline for long-read metagenomic epigenomics (Oxford Nanopore and PacBio). Starting from basecalled modified BAM (`modBAM`) files and metagenomic assemblies (`assembly.fasta`), the pipeline performs native base-modification profiling, de novo methylated motif discovery, metagenomic binning, and epigenetic linkage of mobile genetic elements (plasmids and viruses) back to host bacterial MAGs.
 
-<!-- TODO nf-core:
-   Complete this sentence with a 2-3 sentence summary of what types of data the pipeline ingests, a brief overview of the
-   major pipeline sections and the types of output it produces. You're giving an overview to someone new
-   to nf-core here, in 15-20 seconds. For an example, see https://github.com/nf-core/rnaseq/blob/master/README.md#introduction
--->
+> [!NOTE]
+> For Oxford Nanopore data, basecalling is intentionally decoupled from this workflow. We recommend using an established upstream basecalling workflow such as [EPI2ME `wf-basecalling`](https://github.com/epi2me-labs/wf-basecalling) to generate `modBAM` files containing `MM`/`ML` modification tags prior to running `nf-core/lrmetaepigenomics`.
 
-<!-- TODO nf-core: Include a figure that guides the user through the major workflow steps. Many nf-core
-     workflows use the "tube map" design for that. See https://nf-co.re/docs/community/brand/workflow-schematics#examples for examples.   -->
-<!-- TODO nf-core: Fill in short bullet-pointed list of the default steps in the pipeline -->1. Read QC ([`FastQC`](https://www.bioinformatics.babraham.ac.uk/projects/fastqc/))2. Present QC for raw reads ([`MultiQC`](http://multiqc.info/))
+1. Input validation and BAM alignment/indexing (`samtools`, `minimap2` when unaligned)
+2. Modified base methylation pileup (`modkit`)
+3. Metagenomic binning, MAG quality assessment, and taxonomic classification (`MetaBAT2` / `SemiBin2`, `CheckM2`, `GTDB-Tk`)
+4. Mobile genetic element (plasmid and virus) identification (`geNomad`)
+5. De novo methylated motif discovery and epigenetic MGE-to-host linkage (`Nanomotif` / `modkit`)
+6. Unified quality and summary reporting (`MultiQC`)
 
 ## Usage
 
 > [!NOTE]
 > If you are new to Nextflow and nf-core, please refer to [this page](https://nf-co.re/docs/get_started/environment_setup/overview) on how to set-up Nextflow. Make sure to [test your setup](https://nf-co.re/docs/get_started/run-your-first-pipeline) with `-profile test` before running the workflow on actual data.
 
-<!-- TODO nf-core: Describe the minimum required steps to execute the pipeline, e.g. how to prepare samplesheets.
-     Explain what rows and columns represent. For instance (please edit as appropriate):
-
 First, prepare a samplesheet with your input data that looks as follows:
 
 `samplesheet.csv`:
 
 ```csv
-sample,fastq_1,fastq_2
-CONTROL_REP1,AEG588A1_S1_L002_R1_001.fastq.gz,AEG588A1_S1_L002_R2_001.fastq.gz
+sample,bam,bai,assembly
+SAMPLE1,/path/to/sample1.mod.bam,/path/to/sample1.mod.bam.bai,/path/to/sample1.assembly.fasta
 ```
 
-Each row represents a fastq file (single-end) or a pair of fastq files (paired end).
+Each row represents a sample with the following columns:
 
--->
+- `sample`: Unique sample identifier (no spaces).
+- `bam`: Path to the basecalled long-read modified BAM (`modBAM`, `.bam`) containing `MM`/`ML` tags.
+- `bai`: Optional path to the corresponding BAM index (`.bam.bai`).
+- `assembly`: Path to the sample's metagenomic assembly FASTA (`.fa`, `.fna`, `.fasta`, optionally `.gz`).
 
 Now, you can run the pipeline using:
-
-<!-- TODO nf-core: update the following command to include all required parameters for a minimal example -->
 
 ```bash
 nextflow run nf-core/lrmetaepigenomics \
