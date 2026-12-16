@@ -1,0 +1,8 @@
+name: nanomotif
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - bioconda::nanomotif=1.1.2
+  - bioconda::htslib=1.21
+

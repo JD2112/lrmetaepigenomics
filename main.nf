@@ -56,6 +56,11 @@ workflow NFCORE_LRMETAEPIGENOMICS {
         params.multiqc_logo,
         params.multiqc_methods_description,
         params.outdir,
+        params.checkm2_db,
+        params.gtdb_db,
+        params.genomad_db,
+        params.skip_binning,
+        params.skip_genomad,
     )
     emit:
     multiqc_report = LRMETAEPIGENOMICS.out.multiqc_report // channel: /path/to/multiqc_report.html

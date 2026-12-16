@@ -20,7 +20,7 @@
                     "mimetype": "text/csv",
                     "pattern": "^\\S+\\.csv$",
                     "description": "Path to comma-separated file containing information about the samples in the experiment.",
-                    "help_text": "You will need to create a design file with information about the samples in your experiment before running the pipeline. Use this parameter to specify its location. It has to be a comma-separated file with 3 columns, and a header row. See [usage docs](https://nf-co.re/lrmetaepigenomics/usage#samplesheet-input).",
+                    "help_text": "You will need to create a design file with information about the samples in your experiment before running the pipeline. Use this parameter to specify its location. It has to be a comma-separated file with 4 columns (sample, bam, bai, assembly), and a header row. See [usage docs](https://nf-co.re/lrmetaepigenomics/usage#samplesheet-input).",
                     "fa_icon": "fas fa-file-csv"
                 },
                 "outdir": {
@@ -40,6 +40,55 @@
                     "type": "string",
                     "description": "MultiQC report title. Printed as page header, used for filename if not otherwise specified.",
                     "fa_icon": "fas fa-file-signature"
+                }
+            }
+        },
+        "database_options": {
+            "title": "Database options",
+            "type": "object",
+            "fa_icon": "fas fa-database",
+            "description": "Optional reference database directories for MAG quality assessment, taxonomic classification, and MGE identification.",
+            "properties": {
+                "checkm2_db": {
+                    "type": "string",
+                    "format": "directory-path",
+                    "exists": true,
+                    "description": "Path to CheckM2 database directory (containing uniref100.KO.1.dmnd).",
+                    "fa_icon": "fas fa-database"
+                },
+                "gtdb_db": {
+                    "type": "string",
+                    "format": "directory-path",
+                    "exists": true,
+                    "description": "Path to GTDB-Tk reference database directory.",
+                    "fa_icon": "fas fa-database"
+                },
+                "genomad_db": {
+                    "type": "string",
+                    "format": "directory-path",
+                    "exists": true,
+                    "description": "Path to geNomad reference database directory.",
+                    "fa_icon": "fas fa-database"
+                }
+            }
+        },
+        "pipeline_options": {
+            "title": "Pipeline options",
+            "type": "object",
+            "fa_icon": "fas fa-sliders-h",
+            "description": "Options to toggle optional workflow stages.",
+            "properties": {
+                "skip_binning": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Skip metagenomic binning, CheckM2, and GTDB-Tk stages.",
+                    "fa_icon": "fas fa-fast-forward"
+                },
+                "skip_genomad": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Skip geNomad plasmid and virus identification.",
+                    "fa_icon": "fas fa-fast-forward"
                 }
             }
         },
@@ -235,6 +284,12 @@
     "allOf": [
         {
             "$ref": "#/$defs/input_output_options"
+        },
+        {
+            "$ref": "#/$defs/database_options"
+        },
+        {
+            "$ref": "#/$defs/pipeline_options"
         },
         {
             "$ref": "#/$defs/reference_genome_options"

@@ -3,8 +3,11 @@
     IMPORT MODULES / SUBWORKFLOWS / FUNCTIONS
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
-include { FASTQC                 } from '../modules/nf-core/fastqc/main'
+include { SAMTOOLS_INDEX         } from '../modules/nf-core/samtools/index/main'
+include { SAMTOOLS_STATS         } from '../modules/nf-core/samtools/stats/main'
 include { MULTIQC                } from '../modules/nf-core/multiqc/main'
+include { BINNING_QC_TAXONOMY    } from '../subworkflows/local/binning_qc_taxonomy/main'
+include { METAEPIGENOMICS_MGE    } from '../subworkflows/local/metaepigenomics_mge/main'
 include { paramsSummaryMap       } from 'plugin/nf-schema'
 include { paramsSummaryMultiqc   } from '../subworkflows/nf-core/utils_nfcore_pipeline'
 include { softwareVersionsToYAML } from '../subworkflows/nf-core/utils_nfcore_pipeline'
@@ -19,21 +22,93 @@ include { methodsDescriptionText } from '../subworkflows/local/utils_nfcore_lrme
 workflow LRMETAEPIGENOMICS {
 
     take:
-    ch_samplesheet // channel: samplesheet read in from --input
+    ch_samplesheet // channel: [ val(meta), path(bam), path(bai), path(assembly) ]
     multiqc_config
     multiqc_logo
     multiqc_methods_description
     outdir
+    checkm2_db
+    gtdb_db
+    genomad_db
+    skip_binning
+    skip_genomad
 
     main:
 
     def ch_versions = channel.empty()
     def ch_multiqc_files = channel.empty()
+
+    def ch_contigs = ch_samplesheet.map { meta, _bam, _bai, assembly -> [ meta, assembly ] }
+
     //
-    // MODULE: Run FastQC
+    // MODULE: Index BAMs when .bai is not supplied in the samplesheet
     //
-    FASTQC(ch_samplesheet)
-    ch_multiqc_files = ch_multiqc_files.mix(FASTQC.out.zip.map{ _meta, file -> file })
+    def ch_bam_branched = ch_samplesheet
+        .map { meta, bam, bai, _assembly -> [ meta, bam, bai ] }
+        .branch { _meta, _bam, bai ->
+            indexed: bai ? true : false
+            unindexed: true
+        }
+
+    SAMTOOLS_INDEX(
+        ch_bam_branched.unindexed.map { meta, bam, _bai -> [ meta, bam ] }
+    )
+
+    def ch_bam_bai = ch_bam_branched.indexed
+        .mix(
+            ch_bam_branched.unindexed
+                .map { meta, bam, _bai -> [ meta, bam ] }
+                .join(SAMTOOLS_INDEX.out.index)
+        )
+
+    //
+    // MODULE: BAM alignment statistics for MultiQC
+    //
+    def ch_stats_inputs = ch_bam_bai
+        .join(ch_contigs)
+        .multiMap { meta, bam, bai, contigs ->
+            bam_bai: [ meta, bam, bai ]
+            fasta:   [ meta, contigs, [] ]
+        }
+
+    SAMTOOLS_STATS(
+        ch_stats_inputs.bam_bai,
+        ch_stats_inputs.fasta
+    )
+    ch_multiqc_files = ch_multiqc_files.mix(SAMTOOLS_STATS.out.stats.map { _meta, stats -> stats })
+
+    //
+    // Optional database value channels
+    //
+    def ch_checkm2_db = checkm2_db ? channel.value([ [id: 'checkm2_db'], file(checkm2_db, checkIfExists: true) ]) : null
+    def ch_gtdb_db    = gtdb_db    ? channel.value([ [id: 'gtdb_db'],    file(gtdb_db, checkIfExists: true) ])    : null
+    def ch_genomad_db = (!skip_genomad && genomad_db) ? channel.value([ [id: 'genomad_db'], file(genomad_db, checkIfExists: true) ]) : null
+
+    //
+    // SUBWORKFLOW: Metagenomic binning, MAG QC, and taxonomic classification
+    //
+    def ch_bins = channel.empty()
+    if (!skip_binning) {
+        BINNING_QC_TAXONOMY(
+            ch_bam_bai,
+            ch_contigs,
+            ch_checkm2_db,
+            ch_gtdb_db
+        )
+        ch_bins     = BINNING_QC_TAXONOMY.out.bins
+        ch_versions = ch_versions.mix(BINNING_QC_TAXONOMY.out.versions)
+    }
+
+    //
+    // SUBWORKFLOW: Methylation pileup, motif discovery, and MGE identification
+    //
+    METAEPIGENOMICS_MGE(
+        ch_bam_bai,
+        ch_contigs,
+        ch_bins,
+        ch_genomad_db
+    )
+    ch_versions = ch_versions.mix(METAEPIGENOMICS_MGE.out.versions)
 
     //
     // Collate and save software versions
